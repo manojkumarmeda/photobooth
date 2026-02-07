@@ -1,0 +1,153 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("operator") // operator or admin
+  deviceIds String[] @default([])
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  deviceId    String
+  operatorId  String
+  timestamp   DateTime @default(now())
+  status      String   @default("pending") // pending, processing, printed, failed
+  photoUrls   String[]
+  collageUrl  String?
+  templateId  String?
+  printJobId  String?
+  
+  syncStatus  String   @default("pending") // pending, syncing, synced, failed
+  retryCount  Int      @default(0)
+  syncedAt    DateTime?
+  
+  metadata    Json?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([deviceId])
+  @@index([syncStatus])
+  @@index([operatorId])
+  @@index([timestamp])
+  @@map("transactions")
+}
+
+model Printer {
+  id            String   @id @default(cuid())
+  printerModel  String
+  deviceId      String
+  printerSerial String   @unique
+  
+  status        String   @default("idle") // idle, printing, error, offline, low_ink
+  paperCount    Int?
+  lastError     String?
+  lastHealthCheckAt DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  printerStatus PrinterStatus?
+  @@index([deviceId])
+  @@map("printers")
+}
+
+model PrinterStatus {
+  id          String   @id @default(cuid())
+  printerId   String   @unique
+  printer     Printer  @relation(fields: [printerId], references: [id], onDelete: Cascade)
+  
+  status      String   @default("idle")
+  inkLevels   Json     // { cyan, magenta, yellow, black }
+  paperCount  Int?
+  lastError   String?
+  
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@map("printer_status")
+}
+
+model InkLevel {
+  id          String   @id @default(cuid())
+  printerId   String
+  
+  cyan        Int
+  magenta     Int
+  yellow      Int
+  black       Int
+  
+  recordedAt  DateTime @default(now())
+
+  @@index([printerId, recordedAt])
+  @@map("ink_levels")
+}
+
+model CollageTemplate {
+  id           String   @id @default(cuid())
+  name         String
+  photoCount   Int
+  orientation  String   // portrait, landscape
+  
+  width        Int
+  height       Int
+  config       Json     // template structure
+  thumbnailUrl String?
+  
+  isActive     Boolean  @default(true)
+  version      Int      @default(1)
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isActive, photoCount])
+  @@map("collage_templates")
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  eventType   String
+  deviceId    String
+  operatorId  String?
+  
+  properties  Json?
+  timestamp   DateTime @default(now())
+  
+  @@index([eventType, timestamp])
+  @@index([deviceId, timestamp])
+  @@index([operatorId, timestamp])
+  @@map("analytics_events")
+}
+
+model SyncLog {
+  id            String   @id @default(cuid())
+  deviceId      String
+  transactionId String?
+  status        String   // success, failed
+  errorMessage  String?
+  
+  syncedAt      DateTime @default(now())
+
+  @@index([deviceId, syncedAt])
+  @@index([transactionId])
+  @@map("sync_logs")
+}
